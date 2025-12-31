@@ -31,10 +31,21 @@ public class RobertAimPlugin : BasePlugin
         AddCommand("secondary", "Decides the seconary gun that players spawn with", this.OnSecondaryGunCommand);
         AddCommand("kevlar", "Decides the kevlar that players spawn with", this.OnKevlarCommand);
         AddCommand("knife", "Decides whether players have a knife", this.OnKnifeCommand);
+
+        Server.ExecuteCommand("mp_ct_default_secondary none");
+        Server.ExecuteCommand("mp_t_default_secondary none");
+        Server.ExecuteCommand("mp_drop_knife_enable 1");
+        Server.ExecuteCommand("sv_autobunnyhopping 1");
+        Server.ExecuteCommand("sv_enablebunnyhopping 1");
+        Server.ExecuteCommand("mp_freezetime 3");
+        Server.ExecuteCommand("mp_free_armor 2");
+        Server.ExecuteCommand("mp_round_restart_delay 3");
+        Server.ExecuteCommand("bot_kick");
+        Server.ExecuteCommand("mp_warmup_end");
     }
 
     [GameEventHandler]
-    public HookResult OnPlayerConnected(EventPlayerConnect e, GameEventInfo info)
+    public HookResult OnPlayerConnected(EventPlayerConnectFull e, GameEventInfo info)
     {
         if (!(e.Userid?.IsValid ?? false))
         {
@@ -42,8 +53,6 @@ public class RobertAimPlugin : BasePlugin
         }
 
         Server.PrintToChatAll($"Hi {e.Userid.PlayerName}!");
-        e.Userid.RemoveAllItemsOnNextRoundReset = true;
-        e.Userid.RemoveWeapons();
         return HookResult.Continue;
     }
 
@@ -111,9 +120,12 @@ public class RobertAimPlugin : BasePlugin
             return HookResult.Continue;
         }
 
+        e.Userid.RemoveWeapons();
         e.Userid.RemoveItemBySlot(gear_slot_t.GEAR_SLOT_RIFLE);
         e.Userid.RemoveItemBySlot(gear_slot_t.GEAR_SLOT_PISTOL);
+        e.Userid.RemoveItemBySlot(gear_slot_t.GEAR_SLOT_C4);
         e.Userid.RemoveItemByDesignerName("item_kevlar");
+        e.Userid.RemoveItemByDesignerName("item_assaultsuit");
 
         if (this.primary != null)
             e.Userid.GiveNamedItem((CsItem) this.primary!);
@@ -124,6 +136,13 @@ public class RobertAimPlugin : BasePlugin
         if (!this.knife)
             e.Userid.RemoveItemBySlot(gear_slot_t.GEAR_SLOT_KNIFE);
 
+        return HookResult.Continue;
+    }
+
+    [GameEventHandler]
+    public HookResult OnPlayerHurt(EventPlayerHurt e, GameEventInfo info)
+    {
+        // TODO: Write damage in the chat at the end of the round.
         return HookResult.Continue;
     }
 
@@ -238,6 +257,7 @@ public class RobertAimPlugin : BasePlugin
                 break;
 
             case "galil":
+            case "galilar":
                 this.primary = CsItem.Galil;
                 break;
 
@@ -283,6 +303,7 @@ public class RobertAimPlugin : BasePlugin
         {
             case "glock":
             case "glock18":
+            case "g18":
                 this.secondary = CsItem.Glock18;
                 break;
 
@@ -304,6 +325,7 @@ public class RobertAimPlugin : BasePlugin
                 break;
 
             case "p2000":
+            case "p2k":
                 this.secondary = CsItem.P2000;
                 break;
 
@@ -361,30 +383,35 @@ public class RobertAimPlugin : BasePlugin
             case "vest":
             case "kevlar":
             case "armor":
+            case "yes":
+            case "1":
+            case "true":
                 this.kevlar = CsItem.Kevlar;
+                Server.ExecuteCommand("mp_free_armor 1");
                 break;
 
             case "helmet":
             case "helm":
             case "headkevlar":
+            case "2":
             case "headarmor":
                 this.kevlar = CsItem.KevlarHelmet;
+                Server.ExecuteCommand("mp_free_armor 2");
                 break;
 
             default:
                 this.kevlar = null;
+                Server.ExecuteCommand("mp_free_armor 0");
                 break;
         }
 
-
-        if (this.kevlar != null)
+        var players = Utilities.GetPlayers();
+        foreach (var player in players)
         {
-            var players = Utilities.GetPlayers();
-            foreach (var player in players)
-            {
-                player.RemoveItemByDesignerName("item_kevlar");
+            player.RemoveItemByDesignerName("item_assaultsuit");
+            player.RemoveItemByDesignerName("item_kevlar");
+            if (this.kevlar != null)
                 player.GiveNamedItem((CsItem) this.kevlar!);
-            }
         }
     }
 
